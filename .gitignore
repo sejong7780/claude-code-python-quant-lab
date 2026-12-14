@@ -1,0 +1,22 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Secrets
+.env
+
+# macOS
+.DS_Store
+
+# 퀀트와 무관한 개인 원고 (저작권 있는 책 타이핑본) — 저장소에 올리지 않음
+results/사주첩경2_타이핑_원고.md
+results/사주첩경2_타이핑_전체.pdf
+results/신수작괘_타이핑.docx
+results/sj3/

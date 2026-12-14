@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>매도 규칙과 거래량 급증 조건 백테스트</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  :root { --ink:#1d2329; --sub:#5b6570; --line:#d9dee3; --bg:#f4f6f8; --neg:#b42318; --pos:#1a7f37; --acc:#1f4e79; }
+  * { box-sizing: border-box; }
+  body { font-family: "Apple SD Gothic Neo", "AppleSDGothicNeo", sans-serif; color: var(--ink); background:#fff;
+         font-size: 9.6pt; line-height: 1.6; margin: 0; }
+  h1 { font-size: 18pt; margin: 0 0 2mm; color: var(--acc); letter-spacing: -0.3pt; }
+  .meta { color: var(--sub); font-size: 8.6pt; margin-bottom: 5mm; }
+  h2 { font-size: 12.5pt; margin: 7mm 0 2.5mm; padding-bottom: 1.2mm; border-bottom: 1.5px solid var(--acc); color: var(--acc);
+       break-after: avoid; }
+  h3 { font-size: 10.5pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+  p { margin: 1.5mm 0; }
+  ul { margin: 1mm 0 2mm; padding-left: 5mm; }
+  li { margin: 0.6mm 0; }
+  table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm; font-size: 8.8pt; break-inside: avoid; }
+  th, td { border-bottom: 1px solid var(--line); padding: 1.3mm 2mm; text-align: right; }
+  th { background: var(--bg); font-weight: 700; color: var(--sub); }
+  th:first-child, td:first-child { text-align: left; }
+  td.l { text-align: left; }
+  .neg { color: var(--neg); } .pos { color: var(--pos); }
+  b.hl { background: #fff3c4; padding: 0 1px; }
+  .box { background: var(--bg); border-left: 3px solid var(--acc); padding: 2.5mm 3.5mm; margin: 3mm 0; break-inside: avoid; }
+  .warn { border-left-color: var(--neg); }
+  code, pre { font-family: Menlo, monospace; font-size: 8.2pt; }
+  pre { background: var(--bg); padding: 2.5mm 3mm; border-radius: 2px; white-space: pre-wrap; margin: 2mm 0; break-inside: avoid; }
+  .small { font-size: 8.4pt; color: var(--sub); }
+  .pb { break-before: page; }
+</style>
+</head>
+<body>
+
+<h1>매도 규칙과 거래량 급증 조건 백테스트</h1>
+<div class="meta">작성일 2026-11-16 · 자료: FinanceDataReader 일봉(수정주가) · 코드: <code>~/Claude outputs/samsung/</code>, <code>~/projects/backtest/strategies/vol_pullback.py</code></div>
+
+<div class="box">
+  <b>한 줄 요약</b><br>
+  ① 삼성전자에서는 책의 매도 규칙 중 <b>손절 + 넓은 추적 손절</b>처럼 단순한 규칙이 가장 나았지만, 그냥 보유한 결과를 넘지는 못했습니다.<br>
+  ② 키움 조건식(거래량 급증 후 눌림목)을 전 종목에 돌린 결과 <b>모든 매도 규칙에서 손실</b>이었습니다.<br>
+  ③ 원인은 거래량 급증 그 자체였습니다. 2023~2026년 한국 주식에서 <b>거래량 급증은 상투 신호</b>였고, 60일 뒤 중앙값이 −11%였습니다.
+</div>
+
+<h2>1. 삼성전자로 본 매도 규칙 (2016-01 ~ 2026-11)</h2>
+<p>매수는 상승 추세(20일선 ≥ 60일선) 안에서 5일선 아래로 눌린 날이고, 일봉 2,662개 중 매수 후보일은 393개입니다. 매도 규칙만 바꿔 가며 비교했습니다.</p>
+<table>
+  <tr><th>매도 규칙</th><th>거래</th><th>승률</th><th>평균</th><th>손익비</th><th>누적</th><th>최대낙폭</th></tr>
+  <tr><td>① 목표20 · 손절7 · 추적7 · 5·20일선</td><td>72</td><td>32%</td><td>+0.65%</td><td>2.63</td><td>+25%</td><td>−51%</td></tr>
+  <tr><td>② 목표10 · 손절7 · 추적5 · 5·20일선</td><td>88</td><td>40%</td><td>+0.16%</td><td>1.61</td><td class="neg">−3%</td><td>−55%</td></tr>
+  <tr><td>③ ②에서 기법만 MACD로</td><td>103</td><td>45%</td><td>+0.05%</td><td>1.26</td><td class="neg">−12%</td><td>−50%</td></tr>
+  <tr><td>④ ②에서 기법만 스토캐스틱으로</td><td>93</td><td>48%</td><td>−0.12%</td><td>1.02</td><td class="neg">−26%</td><td>−56%</td></tr>
+  <tr><td>⑤ ②에서 기법만 일목균형표로</td><td>78</td><td>40%</td><td>+0.06%</td><td>1.54</td><td class="neg">−13%</td><td>−55%</td></tr>
+  <tr><td>⑥ 손절 7%만 (보유 40일)</td><td>44</td><td>48%</td><td>+3.03%</td><td>1.99</td><td class="pos">+148%</td><td>−45%</td></tr>
+  <tr><td>⑦ 손절 7% + 고점 대비 10% 추적</td><td>33</td><td>36%</td><td>+5.05%</td><td>3.59</td><td class="pos"><b>+163%</b></td><td>−49%</td></tr>
+  <tr><td>그냥 보유</td><td>–</td><td>–</td><td>–</td><td>–</td><td class="pos"><b>+667%</b></td><td>−48%</td></tr>
+</table>
+<p class="small">손익비 = 평균 수익 거래 ÷ 평균 손실 거래. 비용은 편도 0.4%(수수료 0.1% + 슬리피지 0.3%).</p>
+
+<h3>전략적 해석</h3>
+<ul>
+  <li><b>대형주라고 목표가를 낮추면 안 됩니다.</b> 목표 10%(②)가 목표 20%(①)보다 못했습니다. 강한 추세에서는 큰 수익 몇 번이 전체를 먹여 살리는데, 목표가를 낮추면 그 꼬리를 잘라 냅니다.</li>
+  <li><b>빠른 기술 신호가 가치를 깎습니다.</b> ②에서 5·20일선 신호로 판 36건은 승률 17%, 평균 −1.86%였습니다. 스토캐스틱은 승률이 높아도 손익비가 1이라 결과적으로 손실입니다. 책의 원칙인 “손실은 짧게, 수익은 길게”와 반대로 움직입니다.</li>
+  <li><b>매도 규칙의 역할은 수익을 키우는 게 아니라 노출을 줄이는 것입니다.</b> 규칙들은 기간의 30~55%만 보유했고, 최대낙폭도 그냥 보유한 것과 비슷했습니다(−45~−55%).</li>
+  <li><b>손절 7%는 갭 하락을 막지 못합니다.</b> 2026년 6월 고점 부근에서 −11.7%, −13.9% 손실이 났습니다. 변동성이 커지면 비중을 줄이거나 손절 폭을 변동성에 맞춰 넓혀야 합니다.</li>
+</ul>
+
+<table>
+  <tr><th>구간</th><th>그냥 보유</th><th>가장 나은 규칙</th></tr>
+  <tr><td>2016–2020 상승</td><td class="pos">+236%</td><td>⑥ +68%</td></tr>
+  <tr><td>2021–2023 횡보</td><td class="neg">−5%</td><td>모두 0% 부근, 대신 낙폭이 −8~−14%로 작음</td></tr>
+  <tr><td>2024–2026 급등과 급락</td><td class="pos">+146%</td><td>⑦ +83%</td></tr>
+</table>
+<p class="small">2026-11-16 기준 종가 195,400원으로 6월 고점(362,500원) 대비 −46%이고 5·20·60·120일선 아래입니다. 매수 조건이 충족되지 않아 전략상 매수 신호는 없습니다. 투자 권유가 아닌 규칙의 상태입니다.</p>
+
+<h2>2. 키움 조건식 → 젠포트 조건식</h2>
+<table>
+  <tr><th>키움 지표</th><th>젠포트 식 (또는 논리)</th></tr>
+  <tr><td class="l">A 주가이평배열: 5이평 &lt; 20이평 &gt; 120이평</td><td class="l"><code>이동평균({종가},{5일})/이동평균({종가},{20일}) &lt; 1</code><br><code>이동평균({종가},{20일})/이동평균({종가},{120일}) &gt; 1</code></td></tr>
+  <tr><td class="l">B 주가이평비교: 종가 &gt; 120이평</td><td class="l"><code>{종가}/이동평균({종가},{120일}) &gt; 1</code></td></tr>
+  <tr><td class="l">C 10봉 이내 전봉 대비 거래량 500% 이상 1회</td><td class="l">0~9봉 전 중 하루라도 <code>거래량(n)/거래량(n+1) ≥ 5</code> (10개 조건을 OR)</td></tr>
+  <tr><td class="l">D 4봉 이내 2봉 하락</td><td class="l">0~3봉 전 중 <code>종가(n) &lt; 종가(n+1)</code>인 날의 수 ≥ 2</td></tr>
+</table>
+<p class="small">C·D의 “n일 전 값” 함수 이름은 젠포트 수식 편집기에서 확인해 바꿔야 합니다. D의 “2봉 하락”이 2봉 이상인지 정확히 2봉인지는 키움 설정을 보고 정합니다.</p>
+
+<h2>3. 전 종목 백테스트: 거래량 급증 후 눌림목</h2>
+<p>2,765종목, 2022-10-04 ~ 2026-10-02. 신호일 종가 매수, 비용 편도 0.4%. 포트폴리오는 동시 최대 10종목, 같은 날 후보가 많으면 거래대금이 큰 종목부터 채웠습니다.</p>
+
+<h3>원래 조건 (A·B·C·D, 거래대금 하한 없음)</h3>
+<table>
+  <tr><th>매도 규칙</th><th>거래</th><th>승률</th><th>평균</th><th>중앙값</th><th>평균보유일</th><th>포트폴리오 누적</th><th>최대낙폭</th></tr>
+  <tr><td>① 책 기본값</td><td>17,691</td><td>32%</td><td class="neg">−0.64%</td><td>−1.0%</td><td>2.3</td><td class="neg">−90%</td><td>−91%</td></tr>
+  <tr><td>⑥ 손절7 + 40일</td><td>9,671</td><td>20%</td><td class="neg">−1.25%</td><td>−7.7%</td><td>18.5</td><td class="neg">−79%</td><td>−81%</td></tr>
+  <tr><td>⑦ 손절7 + 추적10</td><td>10,952</td><td>29%</td><td class="neg">−0.92%</td><td>−7.0%</td><td>14.5</td><td class="neg">−65%</td><td>−68%</td></tr>
+</table>
+
+<div class="box warn"><b>①이 이 조건과 충돌합니다.</b> 매수 조건 A가 “5일선 &lt; 20일선”인데 ①의 매도 신호도 “5일선 &lt; 20일선”입니다. 사는 날 이미 매도 조건이 참이라 거의 모두 다음 날 시가에 팔립니다(평균 보유 2.3일). 이 매수 조건에 ①을 쓰면 안 됩니다.</div>
+
+<h3>원인 찾기 (매도 규칙 ⑦, 10종목 포트폴리오)</h3>
+<table>
+  <tr><th>매수 조건</th><th>거래대금 하한</th><th>거래당 평균</th><th>누적</th><th>최대낙폭</th></tr>
+  <tr><td>A·B·C·D (원래)</td><td>없음</td><td>−0.92%</td><td class="neg">−65%</td><td>−68%</td></tr>
+  <tr><td>A·B·C·D</td><td>10억 이상</td><td>−0.90%</td><td class="neg">−61%</td><td>−70%</td></tr>
+  <tr><td>A·B·C·D</td><td>100억 이상</td><td>−0.75%</td><td class="neg">−74%</td><td>−76%</td></tr>
+  <tr><td><b>A·B만 (C·D 제외)</b></td><td>10억 이상</td><td>−0.54%</td><td class="neg"><b>−19%</b></td><td>−56%</td></tr>
+</table>
+<ul>
+  <li><b>소형주 탓이 아닙니다.</b> 거래대금 100억 이상 대형·유동 종목만 남겨도 오히려 나빠졌습니다.</li>
+  <li><b>C·D(거래량 급증 + 2~3일 하락)가 가치를 깎습니다.</b> 빼면 누적이 −61%에서 −19%로 좋아집니다. 급증 뒤의 하락은 사도 되는 눌림이 아니라 매수세가 끝난 신호였습니다.</li>
+  <li><b>A·B만으로도 우위는 없습니다.</b> 거래당 −0.54%는 가정한 왕복 비용(약 0.8%)과 비슷해서, 비용 전 기준으로는 본전입니다. 이긴 거래(추적 손절 14,635건, 평균 +6.75%)와 진 거래(손절 14,580건, 평균 약 −7.9%)의 건수가 거의 같습니다.</li>
+</ul>
+
+<h2>4. 모멘텀 버전: 거래량 급증 당일 매수</h2>
+<p>매수 신호: 상승 추세(종가 &gt; 120일선, 20일선 &gt; 120일선)에서 거래량이 전봉의 5배 이상이고 양봉으로 마감한 날. 상한가(+29% 이상) 마감일은 종가에 살 수 없으므로 뺐습니다. 거래대금 10억 이상.</p>
+<table>
+  <tr><th>매수 시점 (매도 ⑦)</th><th>거래당 평균</th><th>누적</th><th>최대낙폭</th></tr>
+  <tr><td>급증 후 눌림 (원래 A·B·C·D)</td><td>−0.90%</td><td class="neg">−61%</td><td>−70%</td></tr>
+  <tr><td><b>급증 당일 종가</b></td><td>−1.14%</td><td class="neg"><b>−92%</b></td><td>−95%</td></tr>
+  <tr><td><b>급증 다음 날 종가</b></td><td>−0.99%</td><td class="neg"><b>−79%</b></td><td>−85%</td></tr>
+  <tr><td>A·B만 (급증 조건 없음)</td><td>−0.54%</td><td class="neg">−19%</td><td>−56%</td></tr>
+</table>
+
+<h3>매도 규칙 없이 본 이후 수익률 (종가 매수 후 n일 뒤 종가, 비용 제외)</h3>
+<table>
+  <tr><th></th><th>1일</th><th>5일</th><th>20일</th><th>60일</th></tr>
+  <tr><td>급증 양봉 (평균)</td><td class="neg">−0.21%</td><td class="neg">−0.53%</td><td class="neg">−1.81%</td><td class="neg"><b>−3.42%</b></td></tr>
+  <tr><td>추세 구간 전체 (평균)</td><td>0.00%</td><td>−0.01%</td><td>−0.08%</td><td class="pos">+0.40%</td></tr>
+  <tr><td>급증 양봉 (중앙값)</td><td class="neg">−0.93%</td><td class="neg">−2.35%</td><td class="neg">−5.80%</td><td class="neg"><b>−11.1%</b></td></tr>
+</table>
+<table>
+  <tr><th>급증 당일 상승률</th><th>0~5%</th><th>5~10%</th><th>10~20%</th><th>20~29%</th></tr>
+  <tr><td>20일 뒤 평균</td><td class="neg">−2.1%</td><td class="neg">−1.4%</td><td class="neg">−1.7%</td><td class="neg"><b>−3.1%</b></td></tr>
+  <tr><td>건수</td><td>2,200</td><td>3,652</td><td>3,725</td><td>978</td></tr>
+</table>
+
+<h3>전략적 해석</h3>
+<ul>
+  <li><b>2023~2026년 한국 주식에서 거래량 급증은 모멘텀이 아니라 상투 신호였습니다.</b> 오래 들고 있을수록 하락 폭이 커지고, 절반은 60일 뒤 −11% 넘게 빠져 있었습니다.</li>
+  <li><b>급등 폭이 클수록 나쁩니다.</b> 당일 20% 이상 오른 종목이 이후 20일 동안 가장 많이 빠졌습니다.</li>
+  <li><b>쓸모는 반대 방향에 있습니다.</b>
+    매수할 때는 “최근 10일 안에 거래량 5배 급증”을 <b>제외 조건</b>으로 쓰고,
+    보유 종목에서 거래량 급증과 큰 양봉이 함께 나오면 <b>매도·차익 실현 신호</b>로 봅니다.
+    둘 다 이 자료에서 나온 가설이라 따로 백테스트가 필요합니다.</li>
+</ul>
+
+<div class="box warn">
+  <b>한계</b>
+  <ul>
+    <li>종목 목록이 현재 상장 종목이라 <b>상장폐지 종목이 빠져 있습니다</b>(생존 편향). 급증 뒤 폭락해 상폐된 종목까지 넣으면 결과는 더 나빠질 가능성이 큽니다.</li>
+    <li>기간이 2023~2026년 한 구간입니다. 다른 시장 국면에서는 결과가 다를 수 있습니다.</li>
+    <li>신호일 종가 매수를 가정했습니다. 실제로는 장 마감 직전 판단이 필요합니다.</li>
+    <li>비용(편도 0.4%)은 보수적으로 잡았습니다. 실제 비용이 더 낮으면 A·B 결과는 본전 근처까지 올라옵니다.</li>
+    <li>모든 수치는 과거 자료로 규칙을 검증한 것이며 투자 권유가 아닙니다.</li>
+  </ul>
+</div>
+
+<h2>5. 다시 실행하기</h2>
+<pre>cd ~/"Claude outputs/samsung" &amp;&amp; python3 samsung_example.py          # 1. 삼성전자 매도 규칙
+cd ~/projects/backtest
+uv run python strategies/vol_pullback.py                           # 3. 원래 조건
+uv run python strategies/vol_pullback.py --min-value 1e9 --only-ab   # 3. A·B만 대조군
+uv run python strategies/vol_pullback.py --min-value 1e9 --mode spike       # 4. 급증 당일
+uv run python strategies/vol_pullback.py --min-value 1e9 --mode spike-next  # 4. 다음 날</pre>
+
+</body>
+</html>
